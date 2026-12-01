@@ -68,6 +68,149 @@ function formatCurrency(amount, currency, locale) {
   }).format(amount);
 }
 
+// History Management - LocalStorage Adapter
+const HISTORY_STORAGE_KEY = "currencyConverterHistory";
+const HISTORY_VERSION = 1;
+const MAX_HISTORY_SIZE = 10;
+
+function isStorageAvailable() {
+  try {
+    const test = "__storage_test__";
+    localStorage.setItem(test, test);
+    localStorage.removeItem(test);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function loadHistory() {
+  try {
+    const stored = localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!stored) return [];
+
+    const data = JSON.parse(stored);
+    if (!data || data.version !== HISTORY_VERSION || !Array.isArray(data.entries)) {
+      return [];
+    }
+
+    return data.entries;
+  } catch (e) {
+    console.error("Failed to load history:", e);
+    return [];
+  }
+}
+
+function saveHistory(entries) {
+  try {
+    const data = {
+      version: HISTORY_VERSION,
+      entries: entries
+    };
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(data));
+    return true;
+  } catch (e) {
+    console.error("Failed to save history:", e);
+    return false;
+  }
+}
+
+function deleteHistory() {
+  try {
+    localStorage.removeItem(HISTORY_STORAGE_KEY);
+    return true;
+  } catch (e) {
+    console.error("Failed to delete history:", e);
+    return false;
+  }
+}
+
+// History Management - Business Logic
+let historyEntries = [];
+
+function createHistoryEntry(conversionData) {
+  const id = Date.now() + "-" + Math.random().toString(36).substr(2, 6);
+  return {
+    id: id,
+    timestamp: Date.now(),
+    amount: conversionData.amount,
+    sourceCurrency: conversionData.sourceCurrency,
+    targetCurrency: conversionData.targetCurrency,
+    result: conversionData.result,
+    formattedResult: conversionData.formattedResult
+  };
+}
+
+function addToHistory(conversionData) {
+  const entry = createHistoryEntry(conversionData);
+
+  // Add to front (newest first)
+  historyEntries.unshift(entry);
+
+  // Enforce 10-entry limit
+  if (historyEntries.length > MAX_HISTORY_SIZE) {
+    historyEntries.pop();
+  }
+
+  // Persist to localStorage
+  saveHistory(historyEntries);
+
+  // Update UI
+  renderHistory();
+
+  // Announce to screen readers
+  announceToScreenReader("Conversion added to history");
+}
+
+function clearHistory() {
+  historyEntries = [];
+  deleteHistory();
+  renderHistory();
+  announceToScreenReader("Conversion history cleared");
+}
+
+function announceToScreenReader(message) {
+  const statusElement = document.querySelector("#history-status");
+  if (statusElement) {
+    statusElement.textContent = message;
+    // Clear after announcement
+    setTimeout(function() {
+      statusElement.textContent = "";
+    }, 1000);
+  }
+}
+
+function renderHistory() {
+  const historyList = document.querySelector("#history-list");
+  const historyEmpty = document.querySelector("#history-empty");
+
+  if (!historyList || !historyEmpty) return;
+
+  // Clear existing list
+  historyList.innerHTML = "";
+
+  if (historyEntries.length === 0) {
+    historyList.hidden = true;
+    historyEmpty.hidden = false;
+    return;
+  }
+
+  // Show list, hide empty state
+  historyList.hidden = false;
+  historyEmpty.hidden = true;
+
+  // Render entries (already in reverse chronological order)
+  const fragment = document.createDocumentFragment();
+
+  historyEntries.forEach(function(entry) {
+    const li = document.createElement("li");
+    li.textContent = entry.amount + " " + entry.sourceCurrency + " → " + entry.targetCurrency + " = " + entry.formattedResult;
+    fragment.appendChild(li);
+  });
+
+  historyList.appendChild(fragment);
+}
+
 if (typeof document !== "undefined") {
   const form = document.querySelector("#conversion-form");
   const amountInput = document.querySelector("#amount");
@@ -80,6 +223,10 @@ if (typeof document !== "undefined") {
   const submittedContext = document.querySelector("#submitted-context");
   const resultValue = document.querySelector("#result-value");
   const helpButton = document.querySelector("#help-button");
+  const historyList = document.querySelector("#history-list");
+  const historyEmpty = document.querySelector("#history-empty");
+  const clearHistoryButton = document.querySelector("#clear-history");
+  const historyStatus = document.querySelector("#history-status");
   let currentResult = null;
 
   function getHelpDialogHTML() {
@@ -257,6 +404,22 @@ if (typeof document !== "undefined") {
     helpButton.addEventListener("click", openHelpDialog);
   }
 
+  // Initialize history panel on page load
+  if (isStorageAvailable()) {
+    historyEntries = loadHistory();
+    renderHistory();
+  } else {
+    // Show unavailable message
+    if (historyEmpty) {
+      historyEmpty.textContent = "History unavailable (localStorage not accessible)";
+    }
+  }
+
+  // Clear history button event listener
+  if (clearHistoryButton) {
+    clearHistoryButton.addEventListener("click", clearHistory);
+  }
+
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     clearError();
@@ -291,6 +454,22 @@ if (typeof document !== "undefined") {
         currentResult.targetCurrency;
       resultValue.textContent = "Result: " + formattedResult;
       resultPanel.hidden = false;
+
+      // Add conversion to history
+      try {
+        if (isStorageAvailable()) {
+          addToHistory({
+            amount: amountInput.value,
+            sourceCurrency: sourceCurrency,
+            targetCurrency: targetCurrency,
+            result: convertedAmount,
+            formattedResult: formattedResult
+          });
+        }
+      } catch (historyError) {
+        console.error("Failed to add to history:", historyError);
+        // Don't break conversion on history failure
+      }
     } catch (error) {
       showError("The conversion could not be calculated. Check the amount and currencies and try again.");
     }
