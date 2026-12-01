@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Convert between five currencies using fixed exchange rates.">
+    <title>Currency Converter</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="page-shell">
+      <section class="converter-card" aria-labelledby="page-title">
+        <p class="eyebrow">Fixed-rate calculator</p>
+        <h1 id="page-title">Currency converter</h1>
+        <button
+          type="button"
+          id="help-button"
+          class="help-button"
+          aria-label="Open help dialog">
+          ?
+        </button>
+        <p class="intro">Convert an amount using the rates built into this page.</p>
+
+        <form id="conversion-form" novalidate>
+          <div class="amount-field">
+            <label for="amount">Amount</label>
+            <input
+              id="amount"
+              name="amount"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              aria-describedby="amount-hint amount-error"
+              aria-invalid="false"
+              placeholder="e.g. 100.00"
+            >
+            <p class="field-hint" id="amount-hint">Enter a positive amount up to 999,999,999.99 with no more than two decimal places. A period or comma may be used as the decimal separator; do not use grouping separators.</p>
+          </div>
+
+          <div class="currency-fields">
+            <div class="currency-field">
+              <label for="source-currency">From</label>
+              <select id="source-currency" name="sourceCurrency">
+                <option value="USD" selected>USD — US Dollar</option>
+                <option value="EUR">EUR — Euro</option>
+                <option value="GBP">GBP — British Pound</option>
+                <option value="INR">INR — Indian Rupee</option>
+                <option value="JPY">JPY — Japanese Yen</option>
+              </select>
+            </div>
+
+            <button class="swap-button" id="swap-currencies" type="button" aria-label="Swap source and target currencies">
+              <span aria-hidden="true">⇄</span>
+            </button>
+
+            <div class="currency-field">
+              <label for="target-currency">To</label>
+              <select id="target-currency" name="targetCurrency">
+                <option value="USD">USD — US Dollar</option>
+                <option value="EUR" selected>EUR — Euro</option>
+                <option value="GBP">GBP — British Pound</option>
+                <option value="INR">INR — Indian Rupee</option>
+                <option value="JPY">JPY — Japanese Yen</option>
+              </select>
+            </div>
+          </div>
+
+          <p class="error-message" id="amount-error" role="alert" hidden></p>
+
+          <div class="form-actions">
+            <button class="convert-button" type="submit">Convert</button>
+            <button class="reset-button" id="reset-converter" type="button" aria-label="Reset converter form and result">Reset</button>
+          </div>
+        </form>
+
+        <section class="result-panel" id="conversion-result" aria-labelledby="result-title" aria-live="polite" aria-atomic="true" hidden>
+          <h2 id="result-title">Conversion result</h2>
+          <p id="submitted-context"></p>
+          <p class="result-value" id="result-value"></p>
+        </section>
+
+        <p class="rate-note">Rates are fixed in the application and are not live market rates.</p>
+      </section>
+    </main>
+  </body>
+</html>

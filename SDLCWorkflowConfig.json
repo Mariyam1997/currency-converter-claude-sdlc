@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "1.0",
+  "workflow": {
+    "name": "Agentic SDLC",
+    "description": "A gated, reusable workflow for taking a software change from requirements through pull-request preparation.",
+    "reusable": true,
+    "projectContext": {
+      "name": "Currency Converter",
+      "description": "Initial project context. Replace or extend this value for another project; do not infer product requirements from the project name.",
+      "repository": ".",
+      "artifactRoot": "docs/sdlc",
+      "technologyConstraints": [],
+      "productConstraints": []
+    },
+    "executionPolicy": {
+      "sequenceIsMandatory": true,
+      "stopOnGateFailure": true,
+      "requireHumanApprovalForScopeOrArchitectureChanges": true,
+      "implementationAllowedOnlyAtImplementationStage": true,
+      "doNotInventRequirementsOrTechnologyChoices": true,
+      "preserveExistingProjectConventions": true,
+      "pullRequestCreationRequiresRepositoryCapability": true
+    },
+    "stages": [
+      {
+        "id": "requirements",
+        "name": "Requirements",
+        "agent": ".github/agents/RequirementAnalyst.agent.md",
+        "skill": "skills/requirements-analysis/SKILL.md",
+        "dependsOn": [],
+        "inputs": ["User request", "Project context", "Relevant existing documentation"],
+        "outputs": ["Requirements specification", "Open questions", "Acceptance criteria"],
+        "completionGate": "Scope, actors, functional and non-functional requirements, assumptions, and testable acceptance criteria are documented. Blocking ambiguity is raised rather than guessed."
+      },
+      {
+        "id": "architecture",
+        "name": "Architecture",
+        "agent": ".github/agents/ArchitectureAgent.agent.md",
+        "skill": "skills/architecture-design/SKILL.md",
+        "dependsOn": ["requirements"],
+        "inputs": ["Approved requirements artifacts", "Repository structure", "Existing technical constraints"],
+        "outputs": ["Architecture proposal", "Key decisions and trade-offs", "Risk list"],
+        "completionGate": "The proposed design traces to requirements, respects discovered project conventions, and records unresolved decisions and risks."
+      },
+      {
+        "id": "design-review",
+        "name": "Design Review",
+        "agent": ".github/agents/DesignReviewAgent.agent.md",
+        "skill": "skills/design-review/SKILL.md",
+        "dependsOn": ["architecture"],
+        "inputs": ["Requirements specification", "Architecture proposal"],
+        "outputs": ["Design review report", "Findings and dispositions", "Review decision"],
+        "completionGate": "No unresolved blocking design findings remain; required changes are incorporated and the design is explicitly accepted before planning."
+      },
+      {
+        "id": "implementation-planning",
+        "name": "Implementation Planning",
+        "agent": ".github/agents/ImplementationPlanner.agent.md",
+        "skill": "skills/implementation-planning/SKILL.md",
+        "dependsOn": ["design-review"],
+        "inputs": ["Accepted requirements", "Accepted architecture", "Design review disposition"],
+        "outputs": ["Ordered implementation plan", "Test plan", "File/component impact list"],
+        "completionGate": "Tasks are actionable, ordered, traceable to acceptance criteria, and include validation, risks, and completion conditions."
+      },
+      {
+        "id": "implementation",
+        "name": "Implementation",
+        "agent": ".github/agents/ImplementationAgent.agent.md",
+        "skill": "skills/implementation/SKILL.md",
+        "dependsOn": ["implementation-planning"],
+        "inputs": ["Approved implementation plan", "Accepted design artifacts", "Repository and tool access"],
+        "outputs": ["Source changes", "Tests or justified test updates", "Implementation summary"],
+        "completionGate": "Planned changes are implemented without unrelated scope, and available relevant checks are run with results recorded."
+      },
+      {
+        "id": "code-review",
+        "name": "Code Review",
+        "agent": ".github/agents/CodeReviewAgent.agent.md",
+        "skill": "skills/code-review/SKILL.md",
+        "dependsOn": ["implementation"],
+        "inputs": ["Implementation diff", "Requirements and acceptance criteria", "Architecture and implementation plan"],
+        "outputs": ["Code review report", "Findings ranked by severity", "Review decision"],
+        "completionGate": "No unresolved blocking or high-severity findings remain; fixes are reviewed against the updated diff."
+      },
+      {
+        "id": "verification",
+        "name": "Verification",
+        "agent": ".github/agents/VerificationAgent.agent.md",
+        "skill": "skills/verification/SKILL.md",
+        "dependsOn": ["code-review"],
+        "inputs": ["Reviewed implementation", "Acceptance criteria", "Project test and build guidance"],
+        "outputs": ["Verification report", "Check results", "Known limitations"],
+        "completionGate": "Acceptance criteria are assessed with evidence; required checks pass or blockers and limitations are explicitly reported."
+      },
+      {
+        "id": "github-pull-request",
+        "name": "GitHub Pull Request",
+        "agent": ".github/agents/PRAgent.agent.md",
+        "skill": "skills/github-pr/SKILL.md",
+        "dependsOn": ["verification"],
+        "inputs": [
+          "Verified diff and implementation evidence",
+          "Binding code-review and verification gate artifacts",
+          "Requirements and accepted architecture/design decisions",
+          "Repository/remote/branch/worktree discovery",
+          "Separate current branch-create, push, and PR-create authorization records",
+          "Available permitted GitHub capability"
+        ],
+        "outputs": [
+          "GitHub-ready pull request title and description",
+          "Reviewer checklist and evidence references",
+          "Diff/gate/authorization/discovery outcome record",
+          "Truthful draft, blocked, failed, partial, or created outcome",
+          "Created PR URL and metadata only after successful creation"
+        ],
+        "completionGate": "The package is evidence-grounded and migration/preflight is complete. Repository identity, exact committed diff identity, upstream gate status, fresh required checks, target branch/remote, capability, and the matching independent branch-create, push, and PR-create authorization are all binding before any mutation. A side effect is attempted only for the separately authorized action and is reported truthfully; draft-only output does not imply branch, push, or PR permission."
+      }
+    ],
+    "artifactConventions": {
+      "location": "<artifactRoot>/<run-id>/",
+      "format": "Markdown unless the project has an established alternative",
+      "includeProjectAndRunMetadata": true,
+      "preserveEvidenceAndDecisionHistory": true
+    }
+  }
+}
