@@ -68,6 +68,63 @@ function formatCurrency(amount, currency, locale) {
   }).format(amount);
 }
 
+const HISTORY_STORAGE_KEY = "currency-converter:history:v1";
+const HISTORY_MAX_RECORDS = 5;
+
+function isValidHistoryRecord(candidate) {
+  if (!candidate || typeof candidate !== "object") {
+    return false;
+  }
+  return (
+    typeof candidate.sourceCurrency === "string" && candidate.sourceCurrency.length > 0 &&
+    typeof candidate.targetCurrency === "string" && candidate.targetCurrency.length > 0 &&
+    Object.hasOwn(RATES_PER_USD, candidate.sourceCurrency) &&
+    Object.hasOwn(RATES_PER_USD, candidate.targetCurrency) &&
+    typeof candidate.rawAmount === "string" &&
+    Number.isFinite(candidate.convertedAmount) &&
+    Number.isFinite(candidate.timestamp)
+  );
+}
+
+function loadHistory() {
+  try {
+    const stored = localStorage.getItem(HISTORY_STORAGE_KEY);
+    const parsed = stored === null ? [] : JSON.parse(stored);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter(isValidHistoryRecord).slice(0, HISTORY_MAX_RECORDS);
+  } catch (error) {
+    console.warn("History could not be loaded; starting with an empty history.", error);
+    return [];
+  }
+}
+
+function saveHistory(records) {
+  try {
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(records));
+    return true;
+  } catch (error) {
+    console.warn("History could not be saved; it will not persist across reloads.", error);
+    return false;
+  }
+}
+
+function addHistoryRecord(entry) {
+  const updated = [entry, ...loadHistory()].slice(0, HISTORY_MAX_RECORDS);
+  saveHistory(updated);
+  return updated;
+}
+
+function clearHistoryStorage() {
+  try {
+    localStorage.removeItem(HISTORY_STORAGE_KEY);
+  } catch (error) {
+    console.warn("History could not be cleared from storage.", error);
+  }
+  return [];
+}
+
 if (typeof document !== "undefined") {
   const form = document.querySelector("#conversion-form");
   const amountInput = document.querySelector("#amount");
@@ -80,7 +137,11 @@ if (typeof document !== "undefined") {
   const submittedContext = document.querySelector("#submitted-context");
   const resultValue = document.querySelector("#result-value");
   const helpButton = document.querySelector("#help-button");
+  const historyList = document.querySelector("#history-list");
+  const historyEmptyState = document.querySelector("#history-empty-state");
+  const clearHistoryButton = document.querySelector("#clear-history");
   let currentResult = null;
+  let historyRecords = [];
 
   function getHelpDialogHTML() {
     return `
@@ -230,6 +291,48 @@ if (typeof document !== "undefined") {
     amountInput.focus();
   }
 
+  function formatHistoryTimestamp(timestampMs, locale) {
+    const formatLocale = locale ||
+      (typeof navigator !== "undefined" ? (navigator.language || undefined) : undefined);
+    return new Intl.DateTimeFormat(formatLocale, {
+      dateStyle: "medium",
+      timeStyle: "short"
+    }).format(timestampMs);
+  }
+
+  function createHistoryListItem(record) {
+    const item = document.createElement("li");
+    item.className = "history-item";
+
+    const pair = document.createElement("span");
+    pair.className = "history-item-pair";
+    pair.textContent = record.sourceCurrency + " \u2192 " + record.targetCurrency;
+
+    const amounts = document.createElement("span");
+    amounts.className = "history-item-amounts";
+    amounts.textContent = record.rawAmount + " \u2192 " +
+      formatCurrency(record.convertedAmount, record.targetCurrency);
+
+    const time = document.createElement("time");
+    time.className = "history-item-time";
+    time.setAttribute("datetime", new Date(record.timestamp).toISOString());
+    time.textContent = formatHistoryTimestamp(record.timestamp);
+
+    item.appendChild(pair);
+    item.appendChild(amounts);
+    item.appendChild(time);
+
+    return item;
+  }
+
+  function renderHistory() {
+    const items = historyRecords.map(createHistoryListItem);
+    historyList.replaceChildren(...items);
+    historyList.hidden = historyRecords.length === 0;
+    historyEmptyState.hidden = historyRecords.length !== 0;
+    clearHistoryButton.classList.toggle("is-inactive", historyRecords.length === 0);
+  }
+
   amountInput.addEventListener("input", clearError);
   sourceSelect.addEventListener("change", clearError);
   targetSelect.addEventListener("change", clearError);
@@ -256,6 +359,11 @@ if (typeof document !== "undefined") {
   if (helpButton) {
     helpButton.addEventListener("click", openHelpDialog);
   }
+
+  clearHistoryButton.addEventListener("click", function () {
+    historyRecords = clearHistoryStorage();
+    renderHistory();
+  });
 
   form.addEventListener("submit", function (event) {
     event.preventDefault();
@@ -291,8 +399,19 @@ if (typeof document !== "undefined") {
         currentResult.targetCurrency;
       resultValue.textContent = "Result: " + formattedResult;
       resultPanel.hidden = false;
+      historyRecords = addHistoryRecord({
+        rawAmount: resultSnapshot.rawAmount,
+        sourceCurrency: sourceCurrency,
+        targetCurrency: targetCurrency,
+        convertedAmount: convertedAmount,
+        timestamp: Date.now()
+      });
+      renderHistory();
     } catch (error) {
       showError("The conversion could not be calculated. Check the amount and currencies and try again.");
     }
   });
+
+  historyRecords = loadHistory();
+  renderHistory();
 }
