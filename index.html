@@ -80,6 +80,23 @@
           <p class="result-value" id="result-value"></p>
         </section>
 
+        <section class="history-panel" id="conversion-history" aria-labelledby="history-title">
+          <div class="history-header">
+            <h2 id="history-title">Recent conversions</h2>
+            <button
+              type="button"
+              id="clear-history"
+              class="clear-history-button"
+              aria-label="Clear conversion history">
+              Clear History
+            </button>
+          </div>
+
+          <p class="history-empty-state" id="history-empty-state">No conversions yet. Your 5 most recent conversions will appear here.</p>
+
+          <ol class="history-list" id="history-list" aria-live="polite" hidden></ol>
+        </section>
+
         <p class="rate-note">Rates are fixed in the application and are not live market rates.</p>
       </section>
     </main>
